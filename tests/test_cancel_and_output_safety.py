@@ -242,6 +242,29 @@ def test_pyinstaller_spec_bundles_v2_assets():
     assert safe_output.leftover_staging(os.path.join(root, "v2", "assets")) == []
 
 
+def test_linux_release_is_built_on_a_pinned_ubuntu():
+    """A PyInstaller build needs a glibc at least as new as the build machine's. On ``ubuntu-latest`` the
+    oldest supported distribution would silently move with every runner upgrade."""
+    import re
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    wf = open(os.path.join(root, ".github", "workflows", "release.yml"), encoding="utf-8").read()
+    job = wf[wf.index("\n  linux:"):]
+    assert re.search(r"runs-on:\s*ubuntu-\d{2}\.04\s", job), "linux release job must use a fixed ubuntu-XX.04"
+    # without Qt's system libraries at build time the bundle silently has no Qt plugins -> it must be self-tested
+    assert "libegl1" in job and "libxkbcommon0" in job
+    assert job.index("--selftest --all-pages") > job.index("pyinstaller")
+    win = wf[wf.index("\n  windows:"):wf.index("\n  linux:")]
+    assert win.index('"--selftest","--all-pages"') > win.index("pyinstaller")
+
+
+def test_spec_finds_the_lazily_loaded_modules_with_the_pyinstaller_command():
+    """``pyinstaller gis_box.spec`` (the release workflow) does not put the repository on sys.path, so
+    collect_submodules('tools'/'v2') used to return nothing and the build had no V2 pages."""
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    spec = open(os.path.join(root, "gis_box.spec"), encoding="utf-8").read()
+    assert spec.index("sys.path.insert(0, SPECPATH)") < spec.index('collect_submodules("tools")')
+
+
 # ---------------------------------------------------------------- cross-platform path handling
 def test_shapefile_scans_and_templates_ignore_letter_case_on_every_platform(tmp_path):
     """``*.shp`` globbing is case-sensitive on Linux: upper-case files from Windows were missed there."""
