@@ -5,7 +5,15 @@
 lazy-ად ჩატვირთული ხელსაწყოები collect_submodules('tools')-ით ემატება.
 მძიმე GIS/OCR პაკეტები collect_all-ით (კოდი + data + dll-ები)."""
 
+import sys
+
 from PyInstaller.utils.hooks import collect_all, collect_submodules
+
+# collect_submodules() can only find this repository's packages (tools, v2) when they are importable. With the
+# `pyinstaller` command (unlike `python -m PyInstaller`) the repository is not on sys.path, and it then silently
+# returns nothing: every lazily loaded tool and V2 page would be missing from the build.
+if SPECPATH not in sys.path:  # noqa: F821 - SPECPATH is defined by PyInstaller
+    sys.path.insert(0, SPECPATH)  # noqa: F821
 
 datas = [
     ("shp", "shp"),
@@ -25,6 +33,7 @@ datas = [
 binaries = []
 # ხელსაწყოები lazy-ად იტვირთება — ცხადად ჩავრთოთ ყველა submodule
 hiddenimports = collect_submodules("tools")
+assert hiddenimports, "collect_submodules('tools') found nothing - is the repository on sys.path?"
 # Excel-ის ღია ფაილის დახურვა COM-ით (Shp → კოორდინატები) — pywin32
 hiddenimports += ["win32com", "win32com.client", "pythoncom", "pywintypes"]
 # ბაზებს შორის მონაცემთა გადატანა (.mdb) — pyodbc (C-გაფართოება) + სისტემური Access ODBC დრაივერი

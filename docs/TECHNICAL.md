@@ -608,9 +608,15 @@ ANSI კოდირების გარეთ მყოფ სიმბოლ
 
 ### 11.4 Release (`release.yml`)
 
-`v*` ტეგზე: **windows-latest** → PyInstaller → `GIS_BOX-windows-x64.zip`; **ubuntu-latest** →
+`v*` ტეგზე: **windows-latest** → PyInstaller → `GIS_BOX-windows-x64.zip`; **ubuntu-24.04** →
 `python3-tk libgl1` → PyInstaller → tar.gz + deb + rpm (`continue-on-error`, რომ ტარბოლი მაინც
 აიტვირთოს) + AppImage; ყველაფერი `softprops/action-gh-release`-ით ერთვის GitHub Release-ს.
+
+Linux runner განზრახ არის დაფიქსირებული (არა `ubuntu-latest`): PyInstaller-ის ბილდი მხოლოდ იმ
+დისტრიბუციაზე ეშვება, რომლის glibc ბილდის მანქანისაზე ძველი არ არის. ubuntu-24.04 (glibc 2.39) →
+Ubuntu 24.04+, Debian 13+, Fedora 40+.
+
+ორივე job ბილდის შემდეგ უშვებს `GIS_BOX --v2 --selftest --all-pages`-ს (Windows-ზე `--report` ფაილით) — გატეხილი ბილდი Release-ში არ მოხვდება. Linux-ზე ბილდამდე Qt-ის სისტემური ბიბლიოთეკები (libEGL, libxkbcommon, xcb …) ყენდება: მათ გარეშე PyInstaller-ის PySide6 hook მხოლოდ გაფრთხილებას წერს და Qt-ის plugin-ებს არ აგროვებს. `gis_box.spec` რეპოს `sys.path`-ში თვითონ ამატებს, რადგან `pyinstaller` ბრძანებით (`python -m PyInstaller`-ისგან განსხვავებით) `collect_submodules('tools'/'v2')` სხვაგვარად ცარიელს აბრუნებს.
 
 ---
 
