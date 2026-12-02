@@ -257,6 +257,20 @@ def test_linux_release_is_built_on_a_pinned_ubuntu():
     assert win.index('"--selftest","--all-pages"') > win.index("pyinstaller")
 
 
+def test_release_builds_install_the_optional_packages_the_exe_cannot_install_later():
+    """The exe has no pip (Components page): PySide6 (--v2) and psycopg (GDB -> PostGIS) must be in the build
+    environment, or the release would ship without them - requirements.txt alone has neither."""
+    import re
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    wf = open(os.path.join(root, ".github", "workflows", "release.yml"), encoding="utf-8").read()
+    lines = [l.strip() for l in wf.splitlines() if l.strip().startswith("pip install -r")]
+    assert len(lines) == 2, lines                                      # Windows and Linux job
+    for l in lines:
+        assert "-r requirements-optional.txt" in l and "-r requirements-core.txt" in l, l
+    opt = open(os.path.join(root, "requirements-optional.txt"), encoding="utf-8").read()
+    assert re.search(r"^PySide6", opt, re.M) and re.search(r"^psycopg\[binary\]", opt, re.M)
+
+
 def test_spec_finds_the_lazily_loaded_modules_with_the_pyinstaller_command():
     """``pyinstaller gis_box.spec`` (the release workflow) does not put the repository on sys.path, so
     collect_submodules('tools'/'v2') used to return nothing and the build had no V2 pages."""
