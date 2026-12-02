@@ -19,7 +19,10 @@ def app(tmp_path, monkeypatch):
     monkeypatch.setenv("GIS_BOX_DATA_DIR", str(tmp_path / "data"))
     import gis_box
     monkeypatch.setattr(gis_box, "SETTINGS_FILE", str(tmp_path / "s.json"))
-    a = gis_box.GisBoxApp()
+    try:
+        a = gis_box.GisBoxApp()
+    except tk.TclError as e:                      # the hosted Windows runner sometimes cannot read its own Tcl files
+        pytest.skip('Tk is not usable here: {}'.format(str(e)[:80]))
     a.withdraw()
     yield a
     a.destroy()

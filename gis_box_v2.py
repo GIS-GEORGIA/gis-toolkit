@@ -90,9 +90,12 @@ def _selftest_all(app, win):
             ok &= good
             if theme == "dark" or not good:
                 lines.append("page {:<16} {} {}".format(t.id, theme, "OK" if good else "FAILED: {}".format(err)))
+    # psycopg (GDB -> PostGIS) has no pip in the exe (Components page), so a PACKAGED build must contain it and a
+    # working libpq; from source it stays optional. "import psycopg" fails if the bundled libpq cannot be loaded.
+    frozen = bool(getattr(sys, "frozen", False))
     for mod, required in (("geopandas", True), ("pyogrio", True), ("pyproj", True), ("shapely", True),
                           ("openpyxl", True), ("ezdxf", False), ("pymupdf", False), ("cv2", False),
-                          ("rapidocr_onnxruntime", False)):
+                          ("rapidocr_onnxruntime", False), ("psycopg", frozen)):
         try:
             __import__(mod)
             lines.append("module {:<22} OK".format(mod))

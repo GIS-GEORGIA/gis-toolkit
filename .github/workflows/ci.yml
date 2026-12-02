@@ -29,6 +29,7 @@ jobs:
   test:
     name: Tests (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
+    timeout-minutes: 25                 # a hung test must fail the job, not run for hours
     strategy:
       fail-fast: false
       matrix:
@@ -56,7 +57,7 @@ jobs:
 
       # xvfb-run — რეალური Tk ფანჯარა ვირტუალურ ეკრანზე (Linux GUI ვალიდაცია)
       - name: Run tests (incl. GUI smoke under xvfb)
-        run: xvfb-run -a python -m pytest -q
+        run: xvfb-run -a python -m pytest -q -o faulthandler_timeout=300
 
   # ---------------------------------------------------------------------------
   # სრული დამოკიდებულებები (geopandas, pyproj, PySide6 ...) — V2, CRS, გაზომვები, განახლებები.
@@ -65,6 +66,7 @@ jobs:
   test-full-linux:
     name: Full tests, Linux (Python ${{ matrix.python-version }})
     runs-on: ubuntu-latest
+    timeout-minutes: 25                 # a hung test must fail the job, not run for hours
     strategy:
       fail-fast: false
       matrix:
@@ -98,11 +100,12 @@ jobs:
       - name: Run tests
         env:
           QT_QPA_PLATFORM: offscreen
-        run: xvfb-run -a python -m pytest -q
+        run: xvfb-run -a python -m pytest -q -o faulthandler_timeout=300
 
   test-full-windows:
     name: Full tests, Windows (Python ${{ matrix.python-version }})
     runs-on: windows-latest
+    timeout-minutes: 25                 # a hung test must fail the job, not run for hours
     strategy:
       fail-fast: false
       matrix:
@@ -132,4 +135,4 @@ jobs:
       - name: Run tests
         env:
           QT_QPA_PLATFORM: offscreen
-        run: python -m pytest -q
+        run: python -m pytest -q -o faulthandler_timeout=300
