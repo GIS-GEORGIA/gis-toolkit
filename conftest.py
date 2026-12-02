@@ -27,30 +27,27 @@ def _isolated_log_dir(tmp_path_factory, monkeypatch):
 
 
 def pytest_sessionfinish(session, exitstatus):
-    """Clear the clipboard before the interpreter shuts down.
+    """Clear the clipboard before the interpreter shuts down - and do NOTHING else.
 
     With the Qt `offscreen` platform (tests / CI) a clipboard that still holds data set by a test
     (QMimeData / an image) crashes the process during shutdown - access violation on Windows,
-    segmentation fault on Linux - AFTER all tests passed, so CI reported a failure. The real
-    window platforms are not affected (checked: same script exits cleanly on `windows`)."""
+    segmentation fault on Linux - AFTER all tests passed, so CI reported a failure.
+
+    Do not pump the event loop here (processEvents / sendPostedEvents / deleteLater of leftover windows):
+    that fires the timers of windows the tests left behind, and one of them can open a modal dialog that
+    nobody can answer. Hosted CI jobs hung that way - every test had passed (progress at 100 %), the summary
+    line never appeared, and the job ran until it was cancelled (PR 9, PR 12, main d65a32f)."""
+    import faulthandler
+    faulthandler.dump_traceback_later(120, exit=False)       # if the cleanup ever hangs again: show where
     try:
         from PySide6.QtWidgets import QApplication
+        app = QApplication.instance()
+        if app is not None:
+            app.clipboard().clear()
     except ImportError:
-        return
-    app = QApplication.instance()
-    if app is not None:
-        import gc
-        from PySide6.QtCore import QCoreApplication, QEvent
-        app.clipboard().clear()
-        # Destroy the windows the tests left behind and collect them NOW, while Qt is still alive,
-        # instead of during interpreter finalization. (Not the cause of the Linux / Python 3.11
-        # "bool_dealloc" abort: that is PySide6 6.12.0 - see tests/test_pyside_emit_refcount.py.)
-        for w in app.topLevelWidgets():
-            w.close()
-            w.deleteLater()
-        QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
-        app.processEvents()
-        gc.collect()
+        pass
+    finally:
+        faulthandler.cancel_dump_traceback_later()
 
 
 @pytest.fixture(autouse=True)
