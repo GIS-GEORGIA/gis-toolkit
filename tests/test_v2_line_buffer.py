@@ -147,6 +147,19 @@ def test_page_is_native_and_lists_zones_per_type(win):
     assert [k[0] for k in p.zone_boxes] == [4, 10, 500]
 
 
+def test_labels_match_classic_type_text_and_zones_show_metres_only(win):
+    p = _page(win)
+    p.type_box.setCurrentIndex(p.type_box.findData("1"))
+    if p.lang == "ka":
+        assert p.type_box.currentText() == "ტიპი 1   (4 მ · 25 მ · 200 მ · 500 მ)"
+        assert [cb.text() for cb in p.zone_boxes.values()] == ["4 მ", "25 მ", "200 მ", "500 მ"]
+    else:
+        assert p.type_box.currentText() == "Type 1   (4 m · 25 m · 200 m · 500 m)"
+        assert [cb.text() for cb in p.zone_boxes.values()] == ["4 m", "25 m", "200 m", "500 m"]
+    assert not any("gas_" in cb.text() for cb in p.zone_boxes.values())
+    assert [k[1] for k in p.zone_boxes][0] == "gas_protection_zone_1"     # output names are unchanged
+
+
 def test_page_scan_build_and_remember(win, tmp_path):
     src = tmp_path / "src"
     out = tmp_path / "out"

@@ -130,9 +130,10 @@ S = {
     "lb_shp": {"ka": "ხაზოვანი shapefile", "en": "Line shapefile"},
     "lb_out": {"ka": "გამომავალი საქაღალდე", "en": "Output folder"},
     "lb_type": {"ka": "ბუფერის ტიპი", "en": "Buffer type"},
-    "lb_type_n": {"ka": "ტიპი {n}", "en": "Type {n}"},
+    "lb_type_n": {"ka": "ტიპი {n}", "en": "Type {n}"},     # + "   (4 მ · 25 მ …)" like the classic tool
+    "lb_m": {"ka": "მ", "en": "m"},
     "lb_zones": {"ka": "აგებული ბუფერები", "en": "Buffers to build"},
-    "lb_zone_row": {"ka": "{d} მ  →  {name}", "en": "{d} m  →  {name}"},
+    "lb_zone_row": {"ka": "{d} მ", "en": "{d} m"},          # distance only (file names keep the zone name)
     "lb_build": {"ka": "ბუფერების აგება", "en": "Build buffers"},
     "lb_found": {"ka": "ნაპოვნია {n} ხაზოვანი shapefile.", "en": "Found {n} line shapefile(s)."},
     "lb_none": {"ka": "საქაღალდეში ხაზოვანი shapefile ვერ მოიძებნა.", "en": "No line shapefiles found in the folder."},
