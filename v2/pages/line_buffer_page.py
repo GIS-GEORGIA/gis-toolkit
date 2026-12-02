@@ -69,7 +69,7 @@ class LineBufferPage(QWidget):
         row.addWidget(QLabel(self._t("lb_type")))
         self.type_box = QComboBox()
         for key in core.BUFFER_TYPES:
-            self.type_box.addItem(self._t("lb_type_n", n=key), key)
+            self.type_box.addItem(self.type_label(key), key)
         self.type_box.currentIndexChanged.connect(self._fill_zones)
         row.addWidget(self.type_box)
         row.addStretch(1)
@@ -92,6 +92,11 @@ class LineBufferPage(QWidget):
     def _set_busy(self, busy):
         for w in (self.build_btn, self.scan_btn, self.folder_btn, self.out_btn):
             w.setEnabled(not busy)
+
+    def type_label(self, key):
+        """Same text as the classic tool: "ტიპი 1   (4 მ · 25 მ · 200 მ · 500 მ)"."""
+        dists = " · ".join("{} {}".format(d, self._t("lb_m")) for d, _name in core.BUFFER_TYPES[key])
+        return "{}   ({})".format(self._t("lb_type_n", n=key), dists)
 
     def _fill_zones(self, *_):
         while self.zones_lay.count():
