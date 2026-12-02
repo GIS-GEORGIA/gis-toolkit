@@ -60,7 +60,8 @@ else:
 # მძიმე პაკეტები — სრული შეგროვება (data ფაილები: GDAL, proj.db, OCR მოდელები…)
 for pkg in ["pyogrio", "pyproj", "shapely", "geopandas", "fiona", "rasterio",
             "openpyxl", "pandas", "cv2", "pymupdf", "fitz",
-            "rapidocr_onnxruntime", "onnxruntime", "PIL"]:
+            "rapidocr_onnxruntime", "onnxruntime", "PIL",
+            "psycopg", "psycopg_binary"]:           # GDB -> PostGIS (psycopg[binary] carries its own libpq)
     try:
         d, b, h = collect_all(pkg)
         datas += d
@@ -68,6 +69,19 @@ for pkg in ["pyogrio", "pyproj", "shapely", "geopandas", "fiona", "rasterio",
         hiddenimports += h
     except Exception:
         pass
+
+# The exe has no pip (Components page), so every optional package must be INSIDE the build. Say loudly which
+# ones this build environment lacks (install them with: pip install -r requirements-optional.txt).
+try:
+    from tools import deps_catalog as _dc
+    _absent = [c.pip for c in _dc.COMPONENTS if c.kind == _dc.PIP and _dc.applicable(c)
+               and importlib.util.find_spec(c.module) is None]
+    if _absent:
+        print("=" * 78)
+        print("WARNING: NOT installed in this build environment, so NOT inside the exe: " + ", ".join(_absent))
+        print("=" * 78)
+except Exception as _e:                                 # noqa: BLE001 - never block a build on this notice
+    print("component check skipped:", _e)
 
 a = Analysis(
     ["gis_box.py"],

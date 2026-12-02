@@ -59,6 +59,7 @@ class MainWindow(QMainWindow):
         self._force_close = False
         self._home_dirty = True
         self.pages = {}
+        self._banners = {}                 # tool id -> 'component missing' banner of that tool's page
         self.update_opener = None                  # tests inject a fake network
         win = settings["window"]
         self.setMinimumSize(900, 600)
@@ -424,6 +425,9 @@ class MainWindow(QMainWindow):
         lay.addSpacing(4)
         lay.addWidget(line)
         lay.addSpacing(6)
+        banner = self._make_banner(tool)
+        if banner is not None:
+            lay.addWidget(banner)
         if tool.kind == "native":
             try:
                 mod, cls = tool.page.split(":")
@@ -457,6 +461,46 @@ class MainWindow(QMainWindow):
             lay.addWidget(btn)
             lay.addStretch(1)
         return w
+
+    # ------------------------------------------------------------------ "component missing" banners
+    def _missing_names(self, tool_id):
+        from tools import deps_catalog
+        try:
+            return [c.id for c in deps_catalog.missing_for_tool(tool_id)]
+        except Exception as e:                                  # noqa: BLE001 - a banner must never break a page
+            log_ui_error("banner " + tool_id, e)
+            return []
+
+    def _make_banner(self, tool):
+        if tool.id == "components":
+            return None
+        box = QFrame()
+        box.setObjectName("errorPanel")
+        row = QHBoxLayout(box)
+        row.setContentsMargins(12, 8, 12, 8)
+        box.label = QLabel("")
+        box.label.setWordWrap(True)
+        row.addWidget(box.label, 1)
+        btn = QPushButton(self.t("cp_banner_btn"))
+        btn.clicked.connect(lambda _c=False: self.show_tool("components"))
+        row.addWidget(btn)
+        box.tool_id = tool.id
+        self._banners[tool.id] = box
+        self._update_banner(box)
+        return box
+
+    def _update_banner(self, box):
+        missing = self._missing_names(box.tool_id)
+        box.label.setText(self.t("cp_banner", names=", ".join(missing)) if missing else "")
+        box.setVisible(bool(missing))
+
+    def refresh_banners(self):
+        """Called by the Components page after a re-check / install: hide the banners that are no longer true."""
+        for tool_id, box in list(self._banners.items()):
+            if shiboken6.isValid(box):
+                self._update_banner(box)
+            else:
+                self._banners.pop(tool_id, None)
 
     def _error_panel(self, tool, exc):
         box = QFrame()
@@ -724,13 +768,8 @@ class MainWindow(QMainWindow):
         return QMessageBox.question(self, "GIS_BOX", path) == QMessageBox.StandardButton.Yes
 
     def show_env_check(self):
-        from tools import env_check
-        try:
-            text = env_check.report()
-        except Exception as e:                                  # noqa: BLE001
-            log_ui_error("env_check", e)
-            text = "{}: {}".format(type(e).__name__, e)
-        QMessageBox.information(self, self.t("env_check"), text)
+        """The environment check is the Components page (what is missing + Install buttons)."""
+        self.show_tool("components")
 
     def show_about(self):
         QMessageBox.about(self, self.t("about"), "GIS_BOX {}\n\n{}".format(version.__version__, self.t("about_text")))
