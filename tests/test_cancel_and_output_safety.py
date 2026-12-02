@@ -274,13 +274,13 @@ def test_release_builds_install_the_optional_packages_the_exe_cannot_install_lat
 def test_ci_test_jobs_cannot_hang_for_hours_and_report_where_a_test_stuck():
     """Twice a hosted job hung with no output (PR 9 Windows 3.12, PR 12 Linux 3.11): every test job has a time limit
     and pytest dumps all thread tracebacks when one test runs too long."""
-    import yaml
+    yaml = pytest.importorskip("yaml")                 # the light CI job has no PyYAML
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     d = yaml.safe_load(open(os.path.join(root, ".github", "workflows", "ci.yml"), encoding="utf-8"))
     for name in ("test", "test-full-linux", "test-full-windows"):
         job = d["jobs"][name]
         assert 0 < job["timeout-minutes"] <= 30, name
-        runs = [st["run"] for st in job["steps"] if "pytest" in str(st.get("run", ""))]
+        runs = [st["run"] for st in job["steps"] if "-m pytest" in str(st.get("run", ""))]      # not the pip install line
         assert runs and all("faulthandler_timeout=" in r for r in runs), name
 
 
