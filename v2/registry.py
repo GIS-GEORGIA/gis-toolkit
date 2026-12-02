@@ -33,7 +33,7 @@ def _t(id, cat, ka, en, dka, den, kind="legacy", key="", page=""):
 BADGES = {"crs_manager": "CRS", "shp_coords": "XY", "coord_extractor": "OCR", "zone_intersect": "ZN",
           "line_intersect": "LX", "line_buffer": "BUF", "db_transfer": "MDB", "gdb2pg": "PG",
           "geom_collect": "GPK", "dwg_convert": "DWG", "rename": "Aa", "updates": "UP",
-          "parcel_search": "PCL", "map_services": "MAP"}
+          "parcel_search": "PCL", "map_services": "MAP", "components": "PKG"}
 
 
 TOOLS = [
@@ -80,6 +80,10 @@ TOOLS = [
        "ახალი ვერსიის შემოწმება GitHub Releases-დან, ჩამოტვირთვა, ინსტალაცია ბექაპით და უკან დაბრუნება.",
        "Check GitHub Releases for a new version, download, install with backup, roll back.",
        "native", page="v2.pages.updates_page:UpdatesPage"),
+    _t("components", "system", "კომპონენტები", "Components",
+       "რა აკლია GIS_BOX-ს (მოდულები, ogr2ogr…), რომელ ხელსაწყოს სჭირდება და დაყენება ღილაკით.",
+       "What GIS_BOX is missing (modules, ogr2ogr…), which tool needs it, and an Install button.",
+       "native", page="v2.pages.components_page:ComponentsPage"),
     _t("parcel_search", "search", "ნაკვეთის ძებნა", "Parcel search",
        "ნაკვეთის ძებნა კოდით / ნომრით.", "Find parcels by code/number.", key="Parcel search",
        kind="native", page="v2.pages.parcel_search_page:ParcelSearchPage"),
