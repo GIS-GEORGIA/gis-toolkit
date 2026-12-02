@@ -62,7 +62,7 @@ def test_platforms_are_respected():
 
 def test_detect_finds_installed_and_reports_a_missing_package(monkeypatch):
     r = {x["id"]: x for x in cat.detect_all()}
-    assert r["geopandas"]["ok"] and r["geopandas"]["version"]
+    assert r["shapely"]["ok"] and r["shapely"]["version"]         # shapely is in every CI job (geopandas is not)
     ghost = cat.Component("ghost", cat.PIP, ("x", "x"), "no_such_module_xyz", "no-such-dist", "ghost>=1")
     d = cat.detect(ghost)
     assert d["ok"] is False and d["version"] == ""
