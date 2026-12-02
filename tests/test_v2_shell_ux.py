@@ -2,6 +2,7 @@
 """V2 shell: home cards, sidebar state, error / busy / cancel / close handling, layout persistence, themes."""
 import json
 import os
+import re
 import sys
 import threading
 import time
@@ -360,6 +361,33 @@ def test_selftest_all_pages_writes_a_report(qapp, tmp_path, monkeypatch):
     assert text.count(" dark OK") == len(registry.TOOLS)
     assert "theme assets (SVG chevrons / ticks): OK" in text and "GIS round trip" in text
     assert "asset folder:" in text and "(source)" in text and "FAILED" not in text
+
+
+def test_selftest_checks_psycopg_optional_from_source_required_in_a_packaged_build(qapp, tmp_path, monkeypatch):
+    import gis_box_v2
+    monkeypatch.setenv("GIS_BOX_V2_DIR", str(tmp_path / "cfg"))
+    # from source: listed, and a missing psycopg does not fail the self-test
+    monkeypatch.setitem(sys.modules, "psycopg", None)                 # "import psycopg" -> ImportError
+    r1 = tmp_path / "r1.txt"
+    assert gis_box_v2.main(["--selftest", "--all-pages", "--report", str(r1)]) == 0
+    t1 = r1.read_text(encoding="utf-8")
+    assert "module psycopg" in t1 and "optional, missing" in t1.split("module psycopg")[1].splitlines()[0]
+    # packaged build (the exe has no pip): the same absence is a failure
+    monkeypatch.setattr(sys, "frozen", True, raising=False)
+    r2 = tmp_path / "r2.txt"
+    assert gis_box_v2.main(["--selftest", "--all-pages", "--report", str(r2)]) == 1
+    t2 = r2.read_text(encoding="utf-8")
+    assert "MISSING" in t2.split("module psycopg")[1].splitlines()[0] and t2.strip().endswith("RESULT FAILED")
+
+
+def test_selftest_reports_psycopg_ok_when_it_imports(qapp, tmp_path, monkeypatch):
+    import types
+    import gis_box_v2
+    monkeypatch.setenv("GIS_BOX_V2_DIR", str(tmp_path / "cfg"))
+    monkeypatch.setitem(sys.modules, "psycopg", types.ModuleType("psycopg"))
+    r = tmp_path / "r.txt"
+    assert gis_box_v2.main(["--selftest", "--all-pages", "--report", str(r)]) == 0
+    assert re.search(r"module psycopg\s+OK", r.read_text(encoding="utf-8"))
 
 
 def test_selftest_rejects_assets_from_outside_a_frozen_bundle(qapp, tmp_path, monkeypatch):
