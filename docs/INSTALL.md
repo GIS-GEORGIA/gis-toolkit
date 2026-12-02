@@ -70,6 +70,14 @@ sh install_linux.sh          # .venv + core + optional + დიაგნოს�
 - **.mdb გადატანა Linux-ზე არ მუშაობს** (Access ODBC დრაივერი მხოლოდ Windows-ზეა).
 - მზა პაკეტები Releases-იდან: `.tar.gz`, `.deb`, `.rpm`, `.AppImage` — დაყენება **ხელით**, აპი `sudo`-ს არასდროს იყენებს.
 
+### იარლიყი „GIS_BOX 2.0“ (Windows და Linux)
+```bash
+python create_shortcuts.py             # Windows: Desktop-ზე GIS_BOX 2.0.lnk (+ GIS_BOX_V2.lnk რეპოს საქაღალდეში)
+                                       # Linux:   Desktop-ზე GIS_BOX 2.0.desktop + აპლიკაციების მენიუში
+python create_shortcuts.py --no-desktop
+```
+Windows-ზე იარლიყი `dist\GIS_BOX\GIS_BOX.exe --v2`-ს უშვებს (თუ ბილდი არ არის — `pythonw gis_box_v2.py`), Linux-ზე — `GIS_BOX_V2.sh`-ს (`.venv`-ს იყენებს, თუ არსებობს). `sudo` / ადმინის უფლება არ სჭირდება, სხვა არაფერი იცვლება; თუ საქაღალდე გადავიტანე — სკრიპტი თავიდან გაუშვი. Linux-ზე რეპოს ფოლდერში მდებარე `GIS_BOX_V2.desktop` დამატებითი დაყენების გარეშე მუშაობს (GNOME: მარჯვენა კლიკი → „Allow Launching“). `.lnk` git-ს არ ემატება (შეიცავს მანქანა-სპეციფიკურ გზებს).
+
 ## 4. გარემოს დიაგნოსტიკა
 ```bash
 python -m tools.env_check

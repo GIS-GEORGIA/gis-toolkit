@@ -265,6 +265,8 @@ GIS_BOX/
 ├─ config.example.txt        # კონფიგის ნიმუში (config.txt git-ignored)
 ├─ map_services.txt          # რუკის სერვისების სია (სახელი / URL ხაზ-ხაზ)
 ├─ GIS_BOX.bat / .command / .sh / .desktop  # გამშვებები Windows / macOS / Linux
+├─ GIS_BOX_V2.bat / .sh / .desktop          # იგივე V2-ისთვის (.desktop ფოლდერიდან პირდაპირ მუშაობს)
+├─ create_shortcuts.py       # "GIS_BOX 2.0" იარლიყი Desktop-ზე: Windows .lnk / Linux .desktop (+ მენიუ)
 ├─ install_linux.sh          # Linux: .venv + დამოკიდებულებები + მენიუს ჩანაწერი
 │  ├─ platform_utils.py     # შრიფტები / ფაილის გახსნა / Desktop — Win·Mac·Linux
 ├─ requirements.txt          # ხელსაწყოების დამოკიდებულებები (სრული, ძველი)

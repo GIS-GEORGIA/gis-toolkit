@@ -1,0 +1,12 @@
+[Desktop Entry]
+# GIS_BOX 2.0 - Linux shortcut that works from this folder as it is (it finds GIS_BOX_V2.sh next to itself).
+# First time: right-click -> "Allow Launching" (GNOME) / make executable. For a Desktop + menu entry with the icon:
+#   python3 create_shortcuts.py
+Type=Application
+Version=1.0
+Name=GIS_BOX 2.0
+Comment=GIS_BOX 2.0 - GIS tools
+Exec=sh -c 'exec sh "$(dirname "%k")/GIS_BOX_V2.sh"'
+Terminal=false
+Categories=Utility;Science;Geoscience;
+StartupWMClass=GIS_BOX
