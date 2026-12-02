@@ -271,6 +271,19 @@ def test_release_builds_install_the_optional_packages_the_exe_cannot_install_lat
     assert re.search(r"^PySide6", opt, re.M) and re.search(r"^psycopg\[binary\]", opt, re.M)
 
 
+def test_ci_test_jobs_cannot_hang_for_hours_and_report_where_a_test_stuck():
+    """Twice a hosted job hung with no output (PR 9 Windows 3.12, PR 12 Linux 3.11): every test job has a time limit
+    and pytest dumps all thread tracebacks when one test runs too long."""
+    import yaml
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    d = yaml.safe_load(open(os.path.join(root, ".github", "workflows", "ci.yml"), encoding="utf-8"))
+    for name in ("test", "test-full-linux", "test-full-windows"):
+        job = d["jobs"][name]
+        assert 0 < job["timeout-minutes"] <= 30, name
+        runs = [st["run"] for st in job["steps"] if "pytest" in str(st.get("run", ""))]
+        assert runs and all("faulthandler_timeout=" in r for r in runs), name
+
+
 def test_spec_finds_the_lazily_loaded_modules_with_the_pyinstaller_command():
     """``pyinstaller gis_box.spec`` (the release workflow) does not put the repository on sys.path, so
     collect_submodules('tools'/'v2') used to return nothing and the build had no V2 pages."""
