@@ -73,6 +73,7 @@ PySide creates a fresh Python thread state for every `QRunnable.run`. pyproj kee
 - Decorative emoji in button labels (shared strings such as "🗑 Delete") are dropped when no emoji font is installed (`v2.i18n.plain`, common on Linux), instead of being drawn as boxes. ★ ⚠ ✓ ◷ are ordinary glyphs and stay.
 
 ## Known limitations
+- **Narrow windows:** at the default size (1180 px) every page fits without a horizontal scroll bar. Pages build their widest rows of buttons / check boxes as wrapping rows (`v2/widgets.flowify_wide_rows`), drop-down lists may shrink (`compact_combos`) and form labels wrap (`wrap_form_labels`). At the 900 px minimum, 6 pages (DWG/DXF, Geometry -> GeoPackage, Parcel search, Shp -> coordinates, Coord. extractor, CRS Manager) still need a short horizontal scroll bar (measured 30-190 px with real fonts): long check box texts and rows with input fields do not wrap.
 - Qt must be imported **before** geopandas/shapely on Windows (the other order crashes with an access violation). `gis_box_v2.py` and `conftest.py` already do this - keep it in new entry points.
 - The Qt `offscreen` platform renders no fonts (boxes instead of text); screenshots for review need a real platform.
 - Ported tools are not yet feature-complete replacements: until a tool is native, the classic window is the reference.

@@ -18,7 +18,7 @@ from PySide6.QtWidgets import (QApplication, QFileDialog, QFrame, QHBoxLayout, Q
 from tools import version
 from v2 import launcher, registry, themes, workers
 from v2.i18n import tr
-from v2.widgets import FlowLayout, ToolCard, badge_icon
+from v2.widgets import FlowLayout, ToolCard, badge_icon, compact_combos, flowify_wide_rows, wrap_form_labels
 
 ROLE = Qt.ItemDataRole.UserRole
 HOME = "__home__"
@@ -440,6 +440,9 @@ class MainWindow(QMainWindow):
                 w.error = e
                 return w
             w.native = page
+            compact_combos(page)
+            flowify_wide_rows(page)
+            wrap_form_labels(page)
             # Scrolls only when the window is smaller than the page needs (900x600 minimum, long Georgian labels);
             # before, Qt squeezed or cut off the controls of 7 of the 14 pages at that size.
             scroll = QScrollArea()

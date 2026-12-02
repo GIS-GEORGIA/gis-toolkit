@@ -48,6 +48,8 @@ class FlowLayout(QLayout):
     def minimumSize(self):                                     # noqa: N802
         s = QSize()
         for it in self._items:
+            if it.isEmpty():                                   # a hidden widget takes no room
+                continue
             s = s.expandedTo(it.minimumSize())
         m = self.contentsMargins()
         return s + QSize(m.left() + m.right(), m.top() + m.bottom())
@@ -57,6 +59,8 @@ class FlowLayout(QLayout):
         r = rect.adjusted(m.left(), m.top(), -m.right(), -m.bottom())
         x, y, row_h = r.x(), r.y(), 0
         for it in self._items:
+            if it.isEmpty():
+                continue
             hint = it.sizeHint()
             if x + hint.width() > r.right() + 1 and row_h > 0:   # wrap
                 x, y, row_h = r.x(), y + row_h + self._spacing, 0
@@ -65,6 +69,73 @@ class FlowLayout(QLayout):
             x += hint.width() + self._spacing
             row_h = max(row_h, hint.height())
         return y + row_h - rect.y() + m.bottom()
+
+
+def compact_combos(page, floor=120):
+    """Let drop-down lists shrink below the width of their longest item.
+
+    A QComboBox asks for the width of its longest entry as its MINIMUM, so one long file path or template name made
+    8 of the 14 pages wider than the 900 px window (a horizontal scroll bar, clipped buttons). Their preferred width is
+    unchanged - only the minimum drops to ``floor`` px (the text is elided / the list pops up wider)."""
+    from PySide6.QtWidgets import QComboBox
+    for cb in page.findChildren(QComboBox):
+        if cb.minimumWidth() == 0 and cb.minimumSizeHint().width() > floor:
+            cb.setMinimumWidth(floor)
+
+
+def flowify_wide_rows(page, limit=480):
+    """Rows that hold only buttons / check boxes / labels and are wider than ``limit`` px wrap onto several lines
+    instead of forcing a horizontal scroll bar and clipped buttons (the page's minimum width then drops to its widest
+    single button). Rows with input fields keep their layout, narrow rows are left exactly as they are."""
+    from PySide6.QtWidgets import (QBoxLayout, QCheckBox, QComboBox, QHBoxLayout, QLabel, QLineEdit, QPlainTextEdit,
+                                   QPushButton, QRadioButton, QTextEdit, QToolButton, QWidget)
+    simple = (QPushButton, QCheckBox, QRadioButton, QToolButton, QLabel, QComboBox)
+
+    def visit(parent):
+        for i in range(parent.count()):
+            it = parent.itemAt(i)
+            row = it.layout()
+            if row is None:
+                wd = it.widget()
+                if wd is not None and wd.layout() is not None:
+                    visit(wd.layout())
+                continue
+            if (isinstance(row, QHBoxLayout) and isinstance(parent, QBoxLayout) and row.minimumSize().width() > limit):
+                items = [row.itemAt(k) for k in range(row.count())]
+                widgets = [x.widget() for x in items if x.widget() is not None]
+                nested = [x for x in items if x.layout() is not None]
+                inputs = any(isinstance(w, (QLineEdit, QPlainTextEdit, QTextEdit)) for w in widgets)
+                if len(widgets) >= 3 and not nested and not inputs and all(isinstance(w, simple) for w in widgets):
+                    flow = FlowLayout(spacing=8)
+                    while row.count():
+                        row.takeAt(0)
+                    for w in widgets:
+                        flow.addWidget(w)
+                    parent.takeAt(i)
+                    parent.insertLayout(i, flow)
+                    row.deleteLater()
+                    continue
+            visit(row)
+
+    if page.layout() is not None:
+        visit(page.layout())
+    for box in page.findChildren(QWidget):                    # widgets inside splitters / tabs
+        if box is not page and box.layout() is not None:
+            visit(box.layout())
+
+
+def wrap_form_labels(page):
+    """Labels in the first column of a form grid wrap onto two lines when the window is narrow (their minimum width
+    was the whole text, e.g. "წერტილოვანი shapefile:")."""
+    from PySide6.QtWidgets import QGridLayout, QLabel, QWidget
+    lays = [page.layout()] + [w.layout() for w in page.findChildren(QWidget) if w.layout() is not None]
+    for lay in lays:
+        if isinstance(lay, QGridLayout):
+            for r in range(lay.rowCount()):
+                it = lay.itemAtPosition(r, 0)
+                lb = it.widget() if it is not None else None
+                if isinstance(lb, QLabel) and lb.text() and not lb.wordWrap() and len(lb.text()) < 60:
+                    lb.setWordWrap(True)
 
 
 def badge_icon(text, color, size=28, fg="#ffffff"):
