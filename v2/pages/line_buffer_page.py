@@ -8,8 +8,10 @@ from __future__ import annotations
 
 import os
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QCheckBox, QComboBox, QFileDialog, QGridLayout, QGroupBox, QHBoxLayout, QLabel,
-                               QLineEdit, QMessageBox, QPlainTextEdit, QPushButton, QVBoxLayout, QWidget)
+                               QLineEdit, QListWidget, QListWidgetItem, QMessageBox, QPlainTextEdit, QPushButton,
+                               QVBoxLayout, QWidget)
 
 from tools import line_buffer_core as core
 from v2 import workers
@@ -31,7 +33,10 @@ class LineBufferPage(QWidget):
         self.out_edit.setText(st.get("out", ""))
         if st.get("type") in core.BUFFER_TYPES:
             self.type_box.setCurrentIndex(self.type_box.findData(st["type"]))
+        self.merge_after.setChecked(bool(st.get("merge_after", False)))
         self._fill_zones()
+        self.refresh_merge_list()
+        self.out_edit.editingFinished.connect(self.refresh_merge_list)
         if self.folder_edit.text():
             self.scan()
         shell.busy_changed.connect(self._set_busy)
@@ -79,18 +84,42 @@ class LineBufferPage(QWidget):
         self.zones_lay = QVBoxLayout(self.zones_group)
         lay.addWidget(self.zones_group)
 
+        self.merge_after = QCheckBox(self._t("lb_merge_after"))
+        lay.addWidget(self.merge_after)
+
         self.build_btn = QPushButton(self._t("lb_build"))
         self.build_btn.setObjectName("primary")
         self.build_btn.setMaximumWidth(260)
         self.build_btn.clicked.connect(self.build)
         lay.addWidget(self.build_btn)
 
+        self.merge_group = QGroupBox(self._t("lb_merge_box"))
+        mlay = QVBoxLayout(self.merge_group)
+        note = QLabel(self._t("lb_merge_note"))
+        note.setObjectName("muted")
+        note.setWordWrap(True)
+        mlay.addWidget(note)
+        self.merge_list = QListWidget()
+        self.merge_list.setMaximumHeight(150)
+        mlay.addWidget(self.merge_list)
+        mrow = QHBoxLayout()
+        self.merge_refresh_btn = QPushButton(self._t("lb_merge_refresh"))
+        self.merge_refresh_btn.clicked.connect(self.refresh_merge_list)
+        self.merge_btn = QPushButton(self._t("lb_merge_btn"))
+        self.merge_btn.clicked.connect(self.merge_selected)
+        mrow.addWidget(self.merge_refresh_btn)
+        mrow.addWidget(self.merge_btn)
+        mrow.addStretch(1)
+        mlay.addLayout(mrow)
+        lay.addWidget(self.merge_group)
+
         self.log_view = QPlainTextEdit()
         self.log_view.setReadOnly(True)
         lay.addWidget(self.log_view, 1)
 
     def _set_busy(self, busy):
-        for w in (self.build_btn, self.scan_btn, self.folder_btn, self.out_btn):
+        for w in (self.build_btn, self.scan_btn, self.folder_btn, self.out_btn, self.merge_btn,
+                  self.merge_refresh_btn):
             w.setEnabled(not busy)
 
     def type_label(self, key):
@@ -121,6 +150,7 @@ class LineBufferPage(QWidget):
         d = QFileDialog.getExistingDirectory(self, self._t("lb_out"), self.out_edit.text())
         if d:
             self.out_edit.setText(d)
+            self.refresh_merge_list()
 
     def _confirm(self, text):
         return QMessageBox.question(self, "GIS_BOX", text) == QMessageBox.StandardButton.Yes
@@ -128,7 +158,7 @@ class LineBufferPage(QWidget):
     def _remember(self):
         self.shell.settings["tool_state"][self.TOOL] = {
             "folder": self.folder_edit.text().strip(), "out": self.out_edit.text().strip(),
-            "type": self.type_box.currentData()}
+            "type": self.type_box.currentData(), "merge_after": self.merge_after.isChecked()}
         self.shell.settings.save()
 
     def _log(self, msg):
@@ -177,20 +207,81 @@ class LineBufferPage(QWidget):
         self._remember()
         epsg = plan["epsg"]
 
+        merge_too = self.merge_after.isChecked()
+
         def work(ctx):
             try:
-                return core.build_buffers(shp, out, zones, epsg, log=ctx.log,
-                                          progress=lambda i, n: ctx.progress(i, n), cancel=ctx.cancelled)
+                written = core.build_buffers(shp, out, zones, epsg, log=ctx.log,
+                                             progress=lambda i, n: ctx.progress(i, n), cancel=ctx.cancelled)
+                merged = core.merge_with_previous(written, out, ctx.log) if merge_too else []
+                return written, merged
             except core.Cancelled:
                 raise workers.Cancelled()
             except ValueError as e:
                 raise RuntimeError(self._t("lb_no_crs") if str(e) == "no_crs" else self._t("lb_no_geom"))
 
-        self.shell.run(work, "line_buffer", inputs=[shp], params={"zones": [z[0] for z in zones], "epsg": epsg},
+        self.shell.run(work, "line_buffer", inputs=[shp],
+                       params={"zones": [z[0] for z in zones], "epsg": epsg, "merge_after": merge_too},
                        on_done=self._done, on_log=self._log)
 
-    def _done(self, written):
+    def _done(self, result):
+        written, merged = result if isinstance(result, tuple) else (result, [])
         out = self.out_edit.text().strip()
         msg = self._t("lb_done", n=len(written), out=out)
+        if merged:
+            msg += "  " + self._t("lb_merge_after_done", n=len(merged))
         self._log(msg)
         self.shell.notify(msg)
+        self.refresh_merge_list()
+
+    # ------------------------------------------------------------------ merge
+    def refresh_merge_list(self):
+        """The buffer files of the output folder, grouped by zone, each with a tick box."""
+        self.merge_list.clear()
+        out = self.out_edit.text().strip()
+        builds = core.list_zone_builds(out) if out and os.path.isdir(out) else {}
+        for zone, files in builds.items():
+            for n, path in files:
+                it = QListWidgetItem("{}_{}".format(zone, n))
+                it.setFlags(it.flags() | Qt.ItemFlag.ItemIsUserCheckable)
+                it.setCheckState(Qt.CheckState.Unchecked)
+                it.setData(Qt.ItemDataRole.UserRole, path)
+                self.merge_list.addItem(it)
+        if not builds:
+            it = QListWidgetItem(self._t("lb_merge_empty"))
+            it.setFlags(Qt.ItemFlag.NoItemFlags)
+            self.merge_list.addItem(it)
+
+    def checked_paths(self):
+        return [self.merge_list.item(i).data(Qt.ItemDataRole.UserRole) for i in range(self.merge_list.count())
+                if self.merge_list.item(i).checkState() == Qt.CheckState.Checked]
+
+    def _merge_error_text(self, e):
+        key = {"need_two": "lb_merge_e_need_two", "zone": "lb_merge_e_zone", "crs": "lb_merge_e_crs",
+               "geometry": "lb_merge_e_geometry"}.get(e.code, "lb_merge_e_zone")
+        return self._t(key, detail=e.detail)
+
+    def merge_selected(self):
+        paths = self.checked_paths()
+        out = self.out_edit.text().strip()
+        if len(paths) < 2:
+            self.shell.notify(self._t("lb_merge_pick"), "error")
+            return None
+        if not out or not os.path.isdir(out):
+            self.shell.notify(self._t("lb_warn_out"), "error")
+            return None
+
+        def work(ctx):
+            try:
+                return core.merge_zone_builds(paths, out, log=ctx.log)
+            except core.MergeError as e:
+                raise RuntimeError(self._merge_error_text(e))
+
+        def done(res):
+            msg = self._t("lb_merge_done", name=os.path.basename(res.path), n=res.parts)
+            self._log(msg)
+            self.shell.notify(msg)
+            self.refresh_merge_list()
+
+        return self.shell.run(work, "line_buffer.merge", inputs=paths, params={"out": out}, on_done=done,
+                              on_log=self._log, owner=self)

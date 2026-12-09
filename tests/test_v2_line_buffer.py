@@ -5,7 +5,7 @@ import time
 import pytest
 
 pytest.importorskip("PySide6")
-from PySide6.QtCore import QCoreApplication
+from PySide6.QtCore import QCoreApplication, Qt
 from PySide6.QtWidgets import QApplication
 
 gpd = pytest.importorskip("geopandas")
@@ -224,3 +224,86 @@ def test_page_validation(win, tmp_path):
     p = _page(win)
     p.build()
     assert win.toast.property("kind") == "error" and win.task is None
+
+
+# ------------------------------------------------------------------------------------------------ merge (page)
+def _two_builds(win, tmp_path, merge_after=False):
+    """page + a source folder with two line layers; builds both (zones 4 m and 25 m) into one output folder."""
+    src, out = tmp_path / "src", tmp_path / "out"
+    src.mkdir()
+    out.mkdir()
+    _line_shp(src, "pipe.shp", length=800)
+    _line_shp(src, "cross.shp", length=60, x0=500400.0, y0=4649950.0)
+    p = _page(win)
+    p.folder_edit.setText(str(src))
+    p.out_edit.setText(str(out))
+    p.scan()
+    p.type_box.setCurrentIndex(p.type_box.findData("3"))
+    list(p.zone_boxes.values())[2].setChecked(False)                 # 4 m and 25 m only
+    p.merge_after.setChecked(merge_after)
+    return p, str(out)
+
+
+def _build(win, p, name, expected_files):
+    p.shp_combo.setCurrentText(name)
+    p.build()
+    out = p.out_edit.text()
+    assert wait_for(lambda: win.task is None and len([f for f in os.listdir(out) if f.endswith(".shp")]) >= expected_files)
+
+
+def test_page_lists_the_builds_and_merges_the_ticked_files_into_a_new_file(win, tmp_path):
+    p, out = _two_builds(win, tmp_path)
+    _build(win, p, "pipe.shp", 2)
+    _build(win, p, "cross.shp", 4)
+    p.refresh_merge_list()
+    names = [p.merge_list.item(i).text() for i in range(p.merge_list.count())]
+    assert names == ["gas_protection_zone_1_1", "gas_protection_zone_1_2", "gas_protection_zone_2_1", "gas_protection_zone_2_2"]
+    before = {f: os.path.getmtime(os.path.join(out, f)) for f in os.listdir(out)}
+    for i in (2, 3):                                                       # the two 25 m builds
+        p.merge_list.item(i).setCheckState(Qt.CheckState.Checked)
+    assert [os.path.basename(x) for x in p.checked_paths()] == ["gas_protection_zone_2_1.shp", "gas_protection_zone_2_2.shp"]
+    p.merge_selected()
+    assert wait_for(lambda: win.task is None and os.path.exists(os.path.join(out, "gas_protection_zone_2_merged_1.shp")))
+    m = gpd.read_file(os.path.join(out, "gas_protection_zone_2_merged_1.shp"))
+    assert len(m) == 1 and (m["Zone"][0], int(m["Dist_m"][0])) == ("gas_protection_zone_2", 25)
+    assert all(os.path.getmtime(os.path.join(out, f)) == t for f, t in before.items())      # originals untouched
+    assert "gas_protection_zone_2_merged_1" in p.log_view.toPlainText()
+    assert [p.merge_list.item(i).text() for i in range(p.merge_list.count())] == names      # merged files are not builds
+
+
+def test_page_refuses_to_merge_fewer_than_two_or_different_zones(win, tmp_path):
+    p, out = _two_builds(win, tmp_path)
+    _build(win, p, "pipe.shp", 2)
+    _build(win, p, "cross.shp", 4)
+    p.refresh_merge_list()
+    toasts = []
+    win.notify = lambda msg, kind="info": toasts.append((msg, kind))
+    p.merge_list.item(0).setCheckState(Qt.CheckState.Checked)
+    assert p.merge_selected() is None and toasts[-1][1] == "error" and toasts[-1][0] == p._t("lb_merge_pick")
+    p.merge_list.item(2).setCheckState(Qt.CheckState.Checked)                # 4 m + 25 m = different zones
+    p.merge_selected()
+    assert wait_for(lambda: win.task is None)
+    assert not any("merged" in f for f in os.listdir(out))                   # nothing was written
+
+
+def test_merge_while_building_merges_with_the_earlier_builds_of_the_same_zone(win, tmp_path):
+    p, out = _two_builds(win, tmp_path, merge_after=True)
+    _build(win, p, "pipe.shp", 2)
+    assert not any("merged" in f for f in os.listdir(out))                   # first build: nothing earlier to merge
+    _build(win, p, "cross.shp", 6)                                           # 4 build files + 2 merged
+    merged = sorted(f for f in os.listdir(out) if f.endswith(".shp") and "merged" in f)
+    assert merged == ["gas_protection_zone_1_merged_1.shp", "gas_protection_zone_2_merged_1.shp"]
+    assert "2" in p.log_view.toPlainText() and Settings(win.settings.path)["tool_state"]["line_buffer"]["merge_after"] is True
+    from tools import line_buffer_core as core
+    z2 = gpd.read_file(os.path.join(out, "gas_protection_zone_2_merged_1.shp")).geometry[0]
+    a = gpd.read_file(os.path.join(out, "gas_protection_zone_2_1.shp")).geometry[0]
+    b = gpd.read_file(os.path.join(out, "gas_protection_zone_2_2.shp")).geometry[0]
+    assert z2.symmetric_difference(a.union(b)).area < 1e-6
+
+
+def test_merge_group_exists_and_is_disabled_while_a_task_runs(win, tmp_path):
+    p = _page(win)
+    assert p.merge_btn.isEnabled() and p.merge_list.count() == 1 and not p.merge_list.item(0).flags() & Qt.ItemFlag.ItemIsUserCheckable
+    p._set_busy(True)
+    assert not p.merge_btn.isEnabled() and not p.merge_refresh_btn.isEnabled()
+    p._set_busy(False)

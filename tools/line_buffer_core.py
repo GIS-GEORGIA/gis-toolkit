@@ -188,3 +188,125 @@ def build_buffers(shp, out_dir, zones, target_epsg, log=None, progress=None, can
         log("{} m -> {}".format(dist, path))
         progress(i, len(zones))
     return written
+
+
+# ---------------------------------------------------------------------------
+# შერწყმა (Merge): ერთი ზონის რამდენიმე აგების გაერთიანება ერთ პოლიგონად
+# ---------------------------------------------------------------------------
+ZONE_NAMES = sorted({name for t in BUFFER_TYPES.values() for _d, name in t})
+_BUILD_RE = re.compile(r"^(?P<zone>.+)_(?P<n>\d+)\.shp$", re.IGNORECASE)
+
+
+class MergeError(ValueError):
+    """Why a merge was refused. ``code``: need_two | crs | zone | geometry (``detail`` = readable specifics)."""
+
+    def __init__(self, code, detail=""):
+        super().__init__("{}: {}".format(code, detail) if detail else code)
+        self.code, self.detail = code, detail
+
+
+def list_zone_builds(folder):
+    """``{zone: [(N, path), ...]}`` - the buffer files ``<zone>_<N>.shp`` of every known zone in ``folder``, sorted
+    by N. Merged results (``<zone>_merged_<N>.shp``) are not builds and are not listed."""
+    out = {}
+    try:
+        names = sorted(os.listdir(folder))
+    except OSError:
+        return out
+    for zone in ZONE_NAMES:
+        pat = re.compile(re.escape(zone) + r"_(\d+)\.shp$", re.IGNORECASE)
+        for f in names:
+            m = pat.match(f)
+            if m:
+                out.setdefault(zone, []).append((int(m.group(1)), os.path.join(folder, f)))
+        if zone in out:
+            out[zone].sort()
+    return out
+
+
+class MergeResult:
+    def __init__(self, path, zone, dist, parts, area_sum, area_union):
+        self.path, self.zone, self.dist, self.parts = path, zone, dist, parts
+        self.area_sum, self.area_union = area_sum, area_union          # m2, or None for a geographic CRS
+
+
+def merge_zone_builds(paths, out_dir, log=None):
+    """Merge several builds of ONE zone into a single polygon feature in a NEW shapefile
+    ``<zone>_merged_<N>.shp`` (the sources are never changed, an existing file is never overwritten).
+
+    Like ArcGIS "Merge" with the first feature preserved: the result carries the attributes (Zone, Dist_m) of the
+    first file. Refused (``MergeError``) when fewer than two files are given, the files are in different CRS, they
+    are not all the SAME zone and distance (a 25 m zone is never merged into a 100 m one by accident), or a file has
+    no polygon geometry."""
+    import geopandas as gpd
+    from shapely.geometry import MultiPolygon, Polygon
+    from shapely.ops import unary_union
+
+    log = log or (lambda _m: None)
+    if len(paths) < 2:
+        raise MergeError("need_two")
+    frames = []
+    for p in paths:
+        g = gpd.read_file(p)
+        if g.crs is None:
+            raise MergeError("crs", "{}: no CRS".format(os.path.basename(p)))
+        frames.append((p, g))
+    crs_of = {os.path.basename(p): (_epsg_of(g.crs) or g.crs.name) for p, g in frames}
+    if len(set(crs_of.values())) != 1:
+        raise MergeError("crs", ", ".join("{} = {}".format(k, v) for k, v in crs_of.items()))
+    keys = set()
+    for _p, g in frames:
+        if "Zone" not in g or "Dist_m" not in g:
+            raise MergeError("zone", "missing Zone / Dist_m fields")
+        keys |= {(str(z), int(d)) for z, d in zip(g["Zone"], g["Dist_m"])}
+    if len(keys) != 1:
+        raise MergeError("zone", ", ".join("{} ({} m)".format(z, d) for z, d in sorted(keys)))
+    zone, dist = next(iter(keys))
+    geoms = []
+    for p, g in frames:
+        for geom in g.geometry:
+            if geom is None or geom.is_empty:
+                continue
+            if not isinstance(geom, (Polygon, MultiPolygon)):
+                raise MergeError("geometry", "{}: {}".format(os.path.basename(p), geom.geom_type))
+            geoms.append(geom)
+    if not geoms:
+        raise MergeError("geometry", "no polygons")
+    union = unary_union(geoms)
+    crs = frames[0][1].crs
+    area_sum = area_union = None
+    if crs.is_projected:
+        area_sum, area_union = sum(g.area for g in geoms), union.area
+    path = os.path.join(out_dir, "{}_merged_{}.shp".format(zone, next_index(out_dir, zone + "_merged")))
+    from tools.safe_output import staged_shapefile
+    with staged_shapefile(path) as tmp:
+        gpd.GeoDataFrame([{"Zone": zone, "Dist_m": dist}], geometry=[union], crs=crs).to_file(
+            tmp, driver="ESRI Shapefile", encoding="utf-8")
+    log("merged {} files -> {}".format(len(paths), path))
+    if area_sum is not None:
+        log("area: sum of the parts {:.1f} m2, merged {:.1f} m2 (overlap {:.1f} m2)".format(
+            area_sum, area_union, area_sum - area_union))
+    return MergeResult(path, zone, dist, len(paths), area_sum, area_union)
+
+
+def merge_with_previous(written, out_dir, log=None):
+    """After a build: every NEW buffer file that has earlier builds of the same zone in ``out_dir`` is merged with
+    them (new file ``<zone>_merged_<N>.shp``). Problems are logged, never raised - the buffers are already written.
+    -> [MergeResult, ...]"""
+    log = log or (lambda _m: None)
+    builds = list_zone_builds(out_dir)
+    results = []
+    for _dist, path in written:
+        m = _BUILD_RE.match(os.path.basename(path))
+        if not m:
+            continue
+        zone, n = m.group("zone"), int(m.group("n"))
+        earlier = [p for k, p in builds.get(zone, []) if k < n]
+        if not earlier:
+            log("{}: no earlier build of this zone - nothing to merge".format(zone))
+            continue
+        try:
+            results.append(merge_zone_builds(earlier + [path], out_dir, log))
+        except MergeError as e:
+            log("WARNING: {} not merged ({})".format(zone, e))
+    return results

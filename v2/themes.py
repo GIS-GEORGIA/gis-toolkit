@@ -70,8 +70,8 @@ QComboBox::drop-down {{ subcontrol-origin: padding; subcontrol-position: center 
 QComboBox::down-arrow {{ image: url({normal}); width: 12px; height: 12px; }}
 QComboBox::down-arrow:hover, QComboBox::down-arrow:focus, QComboBox::down-arrow:on {{ image: url({active}); }}
 QComboBox::down-arrow:disabled {{ image: url({disabled}); }}
-QCheckBox::indicator:checked {{ image: url({check}); }}
-QCheckBox::indicator:checked:disabled {{ image: url({check_disabled}); }}
+QCheckBox::indicator:checked, QListWidget::indicator:checked {{ image: url({check}); }}
+QCheckBox::indicator:checked:disabled, QListWidget::indicator:checked:disabled {{ image: url({check_disabled}); }}
 """.format(check="{}:{}".format(ASSET_PREFIX, check_asset(name, "normal")),
            check_disabled="{}:{}".format(ASSET_PREFIX, check_asset(name, "disabled")), **a)
 
@@ -197,6 +197,9 @@ QCheckBox::indicator:indeterminate {{ background: {border_strong}; border-color:
 QRadioButton::indicator:checked {{ border: 4px solid {accent}; width: 8px; height: 8px; }}
 QCheckBox::indicator:disabled, QRadioButton::indicator:disabled {{ border-color: {border}; background: {disabled_bg}; }}
 QCheckBox:disabled, QRadioButton:disabled {{ color: {muted}; }}
+QListWidget::indicator {{ width: 14px; height: 14px; border: 1px solid {border_strong}; border-radius: 4px;
+    background: {surface}; }}  /* ticked list items (e.g. the buffer merge list) look like check boxes */
+QListWidget::indicator:checked {{ background: {accent}; border-color: {accent}; }}
 
 /* ---- menus, status bar, progress, tooltips, scroll bars ---- */
 QMenuBar {{ background: {surface}; border-bottom: 1px solid {border}; }}
