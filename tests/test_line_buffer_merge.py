@@ -3,10 +3,11 @@
 import hashlib
 import os
 
-import geopandas as gpd
 import pytest
-from shapely.geometry import LineString, Point
-from shapely.ops import unary_union
+
+gpd = pytest.importorskip("geopandas")                  # the light CI job has no geopandas
+from shapely.geometry import LineString, Point  # noqa: E402
+from shapely.ops import unary_union  # noqa: E402
 
 from tools import line_buffer_core as core
 
