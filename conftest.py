@@ -12,7 +12,45 @@ try:
 except ImportError:
     pass
 
+import gc
+
 import pytest
+
+# --- Tk garbage must be collected on the MAIN thread --------------------------------------------------------
+# A closed tkinter window leaves Variable / Image objects in reference cycles. When the cyclic garbage collector
+# runs in a worker thread (tests that start threads: the logging manager, V2 background tasks), their __del__ calls
+# into Tcl from that thread, and Tcl then waits for the main thread, which is blocked in join(): a deadlock, or
+# minutes of stall. Seen as a 100+ s `test_logging_manager.py::test_thread_safety` (normally 1.5 s) with
+# `tkinter/__init__.py __del__` on the worker's stack, and as hosted CI jobs that hung. So: count the Tk roots a
+# test creates and collect their garbage right after that test, on the main thread.
+_TK_CREATED = {"n": 0}
+
+
+def _count_tk_roots():
+    try:
+        import tkinter
+    except ImportError:
+        return
+    if getattr(tkinter.Tk.__init__, "_gb_counting", False):
+        return
+    original = tkinter.Tk.__init__
+
+    def counting_init(self, *a, **k):
+        _TK_CREATED["n"] += 1
+        return original(self, *a, **k)
+    counting_init._gb_counting = True
+    tkinter.Tk.__init__ = counting_init
+
+
+_count_tk_roots()
+
+
+@pytest.fixture(autouse=True)
+def _collect_tk_garbage_on_the_main_thread():
+    yield
+    if _TK_CREATED["n"]:
+        _TK_CREATED["n"] = 0
+        gc.collect()
 
 
 @pytest.fixture(autouse=True)
