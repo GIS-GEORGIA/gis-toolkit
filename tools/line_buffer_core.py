@@ -231,13 +231,14 @@ class MergeResult:
 
 
 def merge_zone_builds(paths, out_dir, log=None):
-    """Merge several builds of ONE zone into a single polygon feature in a NEW shapefile
-    ``<zone>_merged_<N>.shp`` (the sources are never changed, an existing file is never overwritten).
+    """Merge buffer files (several builds of a zone, or different zones such as the 25 m protection zone and the
+    100 m safety zone) into ONE dissolved polygon feature in a NEW shapefile ``<zone>_merged_<N>.shp`` - no inner
+    boundaries are left. The sources are never changed, an existing file is never overwritten.
 
-    Like ArcGIS "Merge" with the first feature preserved: the result carries the attributes (Zone, Dist_m) of the
-    first file. Refused (``MergeError``) when fewer than two files are given, the files are in different CRS, they
-    are not all the SAME zone and distance (a 25 m zone is never merged into a 100 m one by accident), or a file has
-    no polygon geometry."""
+    Like ArcGIS "Merge" with one feature preserved: the result carries the attributes (Zone, Dist_m) of the zone
+    with the SMALLEST distance (the first of them in the given order), and is named after it. Refused
+    (``MergeError``) when fewer than two files are given, the files are in different CRS, lack Zone / Dist_m, or a
+    file has no polygon geometry."""
     import geopandas as gpd
     from shapely.geometry import MultiPolygon, Polygon
     from shapely.ops import unary_union
@@ -254,14 +255,15 @@ def merge_zone_builds(paths, out_dir, log=None):
     crs_of = {os.path.basename(p): (_epsg_of(g.crs) or g.crs.name) for p, g in frames}
     if len(set(crs_of.values())) != 1:
         raise MergeError("crs", ", ".join("{} = {}".format(k, v) for k, v in crs_of.items()))
-    keys = set()
-    for _p, g in frames:
-        if "Zone" not in g or "Dist_m" not in g:
-            raise MergeError("zone", "missing Zone / Dist_m fields")
-        keys |= {(str(z), int(d)) for z, d in zip(g["Zone"], g["Dist_m"])}
-    if len(keys) != 1:
-        raise MergeError("zone", ", ".join("{} ({} m)".format(z, d) for z, d in sorted(keys)))
-    zone, dist = next(iter(keys))
+    keys = []
+    for p, g in frames:
+        if "Zone" not in g or "Dist_m" not in g or not len(g):
+            raise MergeError("zone", "{}: no Zone / Dist_m".format(os.path.basename(p)))
+        keys += [(str(z), int(d)) for z, d in zip(g["Zone"], g["Dist_m"])]
+    zone, dist = min(keys, key=lambda k: k[1])          # min() keeps the first one of equal distances
+    if len(set(keys)) > 1:
+        log("merging different zones: {} - the result is {} ({} m)".format(
+            ", ".join("{} ({} m)".format(z, d) for z, d in dict.fromkeys(keys)), zone, dist))
     geoms = []
     for p, g in frames:
         for geom in g.geometry:
@@ -289,6 +291,15 @@ def merge_zone_builds(paths, out_dir, log=None):
     return MergeResult(path, zone, dist, len(paths), area_sum, area_union)
 
 
+def _built_distance(path):
+    """Dist_m stored in a buffer file; None if it cannot be told (the merge itself then reports the problem)."""
+    import geopandas as gpd
+    try:
+        return int(gpd.read_file(path)["Dist_m"].iloc[0])
+    except Exception:                                   # noqa: BLE001
+        return None
+
+
 def merge_with_previous(written, out_dir, log=None):
     """After a build: every NEW buffer file that has earlier builds of the same zone in ``out_dir`` is merged with
     them (new file ``<zone>_merged_<N>.shp``). Problems are logged, never raised - the buffers are already written.
@@ -301,7 +312,13 @@ def merge_with_previous(written, out_dir, log=None):
         if not m:
             continue
         zone, n = m.group("zone"), int(m.group("n"))
-        earlier = [p for k, p in builds.get(zone, []) if k < n]
+        earlier = []
+        for k, p in builds.get(zone, []):
+            if k < n:
+                if _built_distance(p) in (None, int(_dist)):
+                    earlier.append(p)
+                else:                                   # type 1 and type 2 use one name for 25 m and 10 m
+                    log("{}: left out - it was built with a different distance".format(os.path.basename(p)))
         if not earlier:
             log("{}: no earlier build of this zone - nothing to merge".format(zone))
             continue

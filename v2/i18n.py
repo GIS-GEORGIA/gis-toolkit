@@ -209,20 +209,22 @@ S = {
     "lb_merge_after": {"ka": "აგებისთანავე შევერწყა ამავე ზონის წინა აგებებს (ახალ ფაილში)",
                        "en": "Right after building, merge with the earlier builds of the same zone (new file)"},
     "lb_merge_box": {"ka": "შერწყმა (Merge)", "en": "Merge"},
-    "lb_merge_note": {"ka": "ერთი ზონის რამდენიმე აგება (…_1, …_2) ერთ პოლიგონად გაერთიანდება ახალ ფაილში …_merged_N. "
-                            "ატრიბუტები პირველი აგებისაა, ორიგინალები არ იცვლება. მონიშნე ერთი ზონის ფაილები:",
-                      "en": "Several builds of one zone (…_1, …_2) become one polygon in a NEW file …_merged_N. The attributes "
-                            "are those of the first build, the originals are not changed. Tick the files of one zone:"},
+    "lb_merge_note": {"ka": "მონიშნული ფაილები (მაგ. 25 მ და 100 მ ზონა) ერთ, შიდა საზღვრების გარეშე, პოლიგონად "
+                            "შეერწყმება ახალ ფაილში …_merged_N. ატრიბუტები და სახელი ყველაზე პატარა მანძილის ზონისაა, "
+                            "ორიგინალები არ იცვლება:",
+                      "en": "The ticked files (e.g. the 25 m and the 100 m zone) become one polygon without inner boundaries "
+                            "in a NEW file …_merged_N. Attributes and name are those of the zone with the smallest "
+                            "distance, the originals are not changed:"},
     "lb_merge_refresh": {"ka": "სიის განახლება", "en": "Refresh list"},
     "lb_merge_btn": {"ka": "მონიშნულის შერწყმა", "en": "Merge selected"},
     "lb_merge_empty": {"ka": "გამომავალ საქაღალდეში ბუფერის ფაილები ვერ მოიძებნა.",
                        "en": "No buffer files found in the output folder."},
-    "lb_merge_pick": {"ka": "მონიშნე მინიმუმ ორი ფაილი ერთი ზონიდან.", "en": "Tick at least two files of one zone."},
+    "lb_merge_pick": {"ka": "მონიშნე მინიმუმ ორი ფაილი.", "en": "Tick at least two files."},
     "lb_merge_done": {"ka": "შერწყმა დასრულდა: {name} ({n} ფაილი)", "en": "Merge done: {name} ({n} files)"},
     "lb_merge_after_done": {"ka": "აგებასთან ერთად შერწყმა: {n} ახალი ფაილი.", "en": "Merged while building: {n} new file(s)."},
     "lb_merge_e_need_two": {"ka": "შესაერთებლად მინიმუმ ორი ფაილია საჭირო.", "en": "At least two files are needed."},
-    "lb_merge_e_zone": {"ka": "ფაილები ერთი ზონის და ერთი მანძილის უნდა იყოს (ნაპოვნია: {detail}).",
-                        "en": "The files must be the same zone and distance (found: {detail})."},
+    "lb_merge_e_zone": {"ka": "ფაილში Zone / Dist_m ველები არ არის: {detail}.",
+                        "en": "A file has no Zone / Dist_m fields: {detail}."},
     "lb_merge_e_crs": {"ka": "ფაილების CRS განსხვავებულია ან არ აქვს: {detail}.",
                        "en": "The files are in different CRS or have none: {detail}."},
     "lb_merge_e_geometry": {"ka": "ფაილში პოლიგონური გეომეტრია არ არის: {detail}.",

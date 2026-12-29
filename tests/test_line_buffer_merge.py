@@ -79,13 +79,39 @@ def test_merging_never_overwrites_and_numbers_the_results(builds):
     assert [n for n, _ in core.list_zone_builds(builds)["gas_protection_zone_1"]] == [1, 2]   # merged files are not builds
 
 
-def test_different_zones_or_distances_are_refused(builds):
+def test_different_zones_dissolve_into_one_polygon_named_after_the_smallest_distance(builds):
     z = core.list_zone_builds(builds)
-    mixed = [z["gas_protection_zone_1"][0][1], z["gas_protection_zone_2"][0][1]]
-    with pytest.raises(core.MergeError) as e:
-        core.merge_zone_builds(mixed, builds)
-    assert e.value.code == "zone" and "4 m" in e.value.detail and "25 m" in e.value.detail
-    assert not any("merged" in f for f in os.listdir(builds))
+    z4, z25 = z["gas_protection_zone_1"][1][1], z["gas_protection_zone_2"][0][1]
+    res = core.merge_zone_builds([z25, z4], builds)                  # the order does not matter
+    g = gpd.read_file(res.path)
+    assert os.path.basename(res.path) == "gas_protection_zone_1_merged_1.shp" and len(g) == 1
+    assert (g["Zone"][0], int(g["Dist_m"][0])) == ("gas_protection_zone_1", 4)
+    want = unary_union([gpd.read_file(z4).geometry[0], gpd.read_file(z25).geometry[0]])
+    assert g.geometry[0].symmetric_difference(want).area < 1e-6
+
+
+def test_25m_corridor_and_100m_circle_become_one_shape_without_inner_boundary(tmp_path):
+    """The user's case: the 25 m zone of the pipeline and the 100 m zone of the crossing."""
+    out = tmp_path / "o"
+    out.mkdir()
+    core.build_buffers(_line_shp(tmp_path / "p.shp", PIPE), str(out), [(25, "gas_protection_zone_2")], 32638)
+    core.build_buffers(_line_shp(tmp_path / "c.shp", CROSS), str(out), [(100, "gas_safety_zone_3")], 32638)
+    res = core.merge_zone_builds([str(out / "gas_protection_zone_2_1.shp"), str(out / "gas_safety_zone_3_1.shp")],
+                                 str(out))
+    g = gpd.read_file(res.path)
+    assert os.path.basename(res.path) == "gas_protection_zone_2_merged_1.shp" and int(g["Dist_m"][0]) == 25
+    assert g.geom_type[0] == "Polygon" and len(g.geometry[0].interiors) == 0
+    assert g.geometry[0].area == pytest.approx(PIPE.buffer(25).union(CROSS.buffer(100)).area, rel=1e-6)
+
+
+def test_merge_while_building_leaves_out_a_same_named_zone_of_another_distance(tmp_path):
+    out = tmp_path / "o"
+    out.mkdir()
+    core.build_buffers(_line_shp(tmp_path / "p.shp", PIPE), str(out), [(10, "gas_protection_zone_2")], 32638)
+    written = core.build_buffers(_line_shp(tmp_path / "c.shp", CROSS), str(out), [Z2], 32638)
+    logs = []
+    assert core.merge_with_previous(written, str(out), logs.append) == []
+    assert any("different distance" in m for m in logs)
 
 
 def test_different_crs_is_refused(builds, tmp_path):
