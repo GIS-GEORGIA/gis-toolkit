@@ -271,7 +271,7 @@ def test_page_lists_the_builds_and_merges_the_ticked_files_into_a_new_file(win, 
     assert [p.merge_list.item(i).text() for i in range(p.merge_list.count())] == names      # merged files are not builds
 
 
-def test_page_refuses_to_merge_fewer_than_two_or_different_zones(win, tmp_path):
+def test_page_needs_two_files_and_merges_different_zones_into_one(win, tmp_path):
     p, out = _two_builds(win, tmp_path)
     _build(win, p, "pipe.shp", 2)
     _build(win, p, "cross.shp", 4)
@@ -282,8 +282,9 @@ def test_page_refuses_to_merge_fewer_than_two_or_different_zones(win, tmp_path):
     assert p.merge_selected() is None and toasts[-1][1] == "error" and toasts[-1][0] == p._t("lb_merge_pick")
     p.merge_list.item(2).setCheckState(Qt.CheckState.Checked)                # 4 m + 25 m = different zones
     p.merge_selected()
-    assert wait_for(lambda: win.task is None)
-    assert not any("merged" in f for f in os.listdir(out))                   # nothing was written
+    assert wait_for(lambda: win.task is None and os.path.exists(os.path.join(out, "gas_protection_zone_1_merged_1.shp")))
+    m = gpd.read_file(os.path.join(out, "gas_protection_zone_1_merged_1.shp"))
+    assert len(m) == 1 and int(m["Dist_m"][0]) == 4 and toasts[-1][1] != "error"
 
 
 def test_merge_while_building_merges_with_the_earlier_builds_of_the_same_zone(win, tmp_path):

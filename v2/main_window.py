@@ -150,7 +150,12 @@ class MainWindow(QMainWindow):
         self.splitter.setSizes([side_w, max(400, self.width() - side_w)])
         self.setCentralWidget(self.splitter)
 
-        self.toast = QLabel("", self.splitter)
+        old = getattr(self, "toast", None)                       # language switch rebuilds the UI
+        if old is not None and shiboken6.isValid(old):
+            old.deleteLater()
+        # a child of the WINDOW, not of the splitter: a QSplitter turns every child into a pane of its own, so the
+        # notification took a whole column of the window instead of floating in the corner
+        self.toast = QLabel("", self)
         self.toast.setObjectName("toast")
         self.toast.setWordWrap(True)
         self.toast.setVisible(False)
@@ -695,8 +700,9 @@ class MainWindow(QMainWindow):
             return
         self.toast.setMaximumWidth(max(220, min(520, c.width() - 40)))
         self.toast.adjustSize()
-        self.toast.move(max(10, c.width() - self.toast.width() - 20),
-                        max(10, c.height() - self.toast.height() - 20))
+        area = c.geometry()                                       # window coordinates: the toast floats over the page
+        self.toast.move(area.x() + max(10, area.width() - self.toast.width() - 20),
+                        area.y() + max(10, area.height() - self.toast.height() - 20))
 
     def _hide_toast(self):
         if shiboken6.isValid(self.toast):

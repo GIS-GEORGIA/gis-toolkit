@@ -219,6 +219,21 @@ def test_notify_toast(win):
     assert win.toast.text() == "hello" and not win.toast.isHidden()
 
 
+def test_notification_floats_in_the_corner_and_is_not_a_pane_of_the_window(win, qapp):
+    """It was a child of the QSplitter, which turns every child into a column: the message filled a third of the window."""
+    win.resize(1180, 760)
+    win.show()
+    win.notify("შეცდომა: " + "x" * 120, "error")
+    qapp.processEvents()
+    assert win.splitter.count() == 2 and win.toast.parentWidget() is win
+    assert win.toast.height() < win.height() / 4 and win.toast.width() <= 520
+    assert win.toast.geometry().right() <= win.width() and win.toast.geometry().bottom() <= win.height()
+    win.set_lang("en" if win.lang == "ka" else "ka")                  # the UI is rebuilt
+    win.notify("again")
+    qapp.processEvents()
+    assert win.splitter.count() == 2 and win.toast.parentWidget() is win and win.toast.text() == "again"
+
+
 def test_second_task_is_refused_while_busy(win):
     started = win.run(lambda ctx: time.sleep(0.3), "t.busy")
     assert started is not None and win.run(lambda ctx: 1, "t.second") is None
