@@ -42,6 +42,7 @@ hiddenimports += ["pyodbc"]
 # V2 ინტერფეისი (PySide6): `GIS_BOX.exe --v2`. v2/ გვერდები importlib-ით იტვირთება → ცხადად ჩავრთოთ.
 # PySide6 არასავალდებულოა — თუ დაყენებული არაა, ბილდი მაინც შედგება (კლასიკური ინტერფეისით).
 import importlib.util
+import os
 hiddenimports += collect_submodules("v2") + ["gis_box_v2"]
 if importlib.util.find_spec("PySide6") is not None:
     # QtSvg: the qsvg image-format plugin needs it to draw the SVG chevrons of the V2 themes
@@ -125,3 +126,16 @@ coll = COLLECT(
     upx=False,
     name="GIS_BOX",
 )
+
+# The build is not digitally signed: list the SHA-256 of every program file, so an antivirus / EDR administrator
+# can allow it by hash. The hashes change with every build, so the list is written here, every time.
+try:
+    from tools import build_checksums as _bc
+    _sums = os.path.join(DISTPATH, _bc.FILE_NAME)
+    _n, _main = _bc.write(os.path.join(DISTPATH, "GIS_BOX"), _sums)
+    print("SHA-256 of {} program files -> {}".format(_n, _sums))
+    print("SHA-256 of the program itself: {}".format(_main))
+except Exception as _e:                                 # noqa: BLE001 - the build itself is complete
+    print("=" * 78)
+    print("WARNING: the SHA-256 list was NOT written:", _e)
+    print("=" * 78)
